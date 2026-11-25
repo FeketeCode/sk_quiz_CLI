@@ -18,6 +18,27 @@ class Pattern(TypedDict):
     plural: ReadOnly[CaseForms]
 
 
+class UserCaseForms(TypedDict, total=False):
+    nominative: str
+    genitive: str
+    dative: str
+    accusative: str
+    locative: str
+    instrumental: str
+
+
+class UserPattern(TypedDict, total=False):
+    singular: UserCaseForms
+    plural: UserCaseForms
+
+
+class PatternDiff(TypedDict):
+    number: str
+    case: str
+    submitted: str
+    correct: str
+
+
 NUMBER_KEYS = ('singular', 'plural')
 CASE_NAMES = (
     'nominative',
@@ -27,7 +48,6 @@ CASE_NAMES = (
     'locative',
     'instrumental',
 )
-type UserAnswers = dict[str, dict[str, str]]
 
 
 class Action(Enum):
@@ -140,14 +160,14 @@ def create_question_triples(pattern: Pattern) -> list[tuple[str, str, str]]:
 
 def ask_questions(
     questions: list[tuple[str, str, str]],
-) -> tuple[Action, UserAnswers]:
+) -> tuple[Action, UserPattern]:
     """Asks the user every question in the list, except for the
     nominative case, then saves their answers.
 
     Prints each question individually then prompts for a user input.
     The singular nominative case is used to display the current noun.
-    The inputs 'q', 'pn', 'pc' mean quit, return to the previous noun, 
-    return to the previous case, respectively. Other inputs are saved 
+    The inputs 'q', 'pn', 'pc' mean quit, return to the previous noun,
+    return to the previous case, respectively. Other inputs are saved
     as answers.
 
     Args:
@@ -155,14 +175,14 @@ def ask_questions(
             questions.
 
     Returns:
-        A tuple containing the action to take and the collected answers 
+        A tuple containing the action to take and the collected answers
         (answers may be incomplete if the user quits or navigates back).
     """
 
     nominative_noun = questions[0][0]
     print(f"{nominative_noun.capitalize()}")
 
-    user_answers: UserAnswers = {key: {} for key in NUMBER_KEYS}
+    user_answers: UserPattern = {key: {} for key in NUMBER_KEYS}
     user_answers['singular']['nominative'] = nominative_noun
 
     # Skip the nominative case
@@ -185,6 +205,44 @@ def ask_questions(
     return Action.FORWARD, user_answers
 
 
+def compare_patterns(
+    user_pattern: UserPattern, correct_pattern: Pattern
+) -> list[tuple[str, str]]:
+    """Return the keys whose values differ between the two declension
+    patterns.
+
+    Args:
+        user_pattern: The declension patterns written by the user.
+        correct_pattern: The expected declension pattern.
+
+    Returns:
+        A list of (number, key) pairs for entries with different values.
+    """
+
+    all_diff = []
+    for num in NUMBER_KEYS:
+        user_p, correct_p = user_pattern[num], correct_pattern[num]
+        diff = [(num, k) for k in user_p.keys() if user_p[k] != correct_p[k]]
+        all_diff.extend(diff)
+
+    return all_diff
+
+
+def check_all_answers(
+    user_answers: list[UserPattern], correct_answers: list[Pattern]
+) -> list[PatternDiff]:
+    all_diff = {}
+    for user_ans, correct_ans in zip(user_answers, correct_answers):
+        diffs = compare_patterns(user_ans, correct_ans)
+        num_keys = [(num, key) for num, key in diffs]
+        incorrect = [user_ans[num][key] for num, key in diffs]
+        correct = [correct_ans[num][key] for num, key in diffs]
+        noun = correct_ans['singular']['nominative']
+        all_diff[noun] = list(zip(num_keys, incorrect, correct))
+
+    return all_diff
+
+
 def print_instructions() -> None:
     """Prints quiz navigation instructions."""
 
@@ -197,13 +255,13 @@ def main():
     patterns = load_patterns()
 
     print_instructions()
-    user_test_answers = []
+    all_answers = []
     curr_pos = 0
     while curr_pos < len(patterns):
         question = create_question_triples(patterns[curr_pos])
 
         action, answers = ask_questions(question)
-        user_test_answers.append(answers)
+        all_answers.append(answers)
 
         if action is Action.FORWARD:
             curr_pos += 1
@@ -211,6 +269,9 @@ def main():
             curr_pos = max(curr_pos - 1, 0)
         else:
             break
+
+    diffs = check_all_answers(all_answers, patterns)
+    print(diffs)
 
 
 if __name__ == '__main__':

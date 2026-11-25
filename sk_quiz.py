@@ -14,6 +14,7 @@ class CaseForms(TypedDict):
 
 
 class Pattern(TypedDict):
+    noun: str
     singular: ReadOnly[CaseForms]
     plural: ReadOnly[CaseForms]
 
@@ -28,14 +29,16 @@ class UserCaseForms(TypedDict, total=False):
 
 
 class UserPattern(TypedDict, total=False):
+    noun: str
     singular: UserCaseForms
     plural: UserCaseForms
 
 
 class PatternDiff(TypedDict):
+    noun: str
     number: str
     case: str
-    submitted: str
+    submitted: str | None
     correct: str
 
 
@@ -118,7 +121,8 @@ def load_patterns(
 
     Each line in the file must contain a JSON object representing one
     declension pattern. This function reads each line as a compound
-    dictionary, validates and places them in a list.
+    dictionary, validates, saves the noun in nominative form as a key
+    in each dictionary and places the dictionaries in a list.
 
     Args:
         file_name: Name of the JSON file containing the declension
@@ -134,6 +138,7 @@ def load_patterns(
     with open(file_name, mode='r') as f:
         for pattern_str in f.readlines():
             pattern = validate_pattern(json.loads(pattern_str))
+            pattern['noun'] = pattern['singular']['nominative']
             patterns.append(pattern)
 
     return patterns
@@ -150,7 +155,7 @@ def create_question_triples(pattern: Pattern) -> list[tuple[str, str, str]]:
         A list of (noun, number, case) tuples, one for each case under
         each number.
     """
-    noun = pattern['singular']['nominative']
+    noun = pattern['noun']
     return [
         (noun, number, case)
         for number in NUMBER_KEYS
@@ -179,11 +184,12 @@ def ask_questions(
         (answers may be incomplete if the user quits or navigates back).
     """
 
-    nominative_noun = questions[0][0]
-    print(f"{nominative_noun.capitalize()}")
+    noun = questions[0][0]
+    print(f"{noun.capitalize()}")
 
     user_answers: UserPattern = {key: {} for key in NUMBER_KEYS}
-    user_answers['singular']['nominative'] = nominative_noun
+    user_answers['noun'] = noun
+    user_answers['singular']['nominative'] = noun
 
     # Skip the nominative case
     curr_pos = 1
@@ -207,23 +213,36 @@ def ask_questions(
 
 def compare_patterns(
     user_pattern: UserPattern, correct_pattern: Pattern
-) -> list[tuple[str, str]]:
-    """Return the keys whose values differ between the two declension
-    patterns.
+) -> list[PatternDiff]:
+    """Compare the user's declension pattern with the expected pattern.
 
     Args:
         user_pattern: The declension patterns written by the user.
         correct_pattern: The expected declension pattern.
 
     Returns:
-        A list of (number, key) pairs for entries with different values.
+        A list of differences. Each difference contains the noun, 
+        number, case, submitted form (it's 'None' if not given by 
+        user), and correct form. 
     """
 
-    all_diff = []
+    noun = correct_pattern['noun']
+    all_diff: list[PatternDiff] = []
     for num in NUMBER_KEYS:
         user_p, correct_p = user_pattern[num], correct_pattern[num]
-        diff = [(num, k) for k in user_p.keys() if user_p[k] != correct_p[k]]
-        all_diff.extend(diff)
+        for case in correct_p.keys():
+            submitted_answer = user_p.get(case)
+            correct_answer = correct_p[case]
+            if submitted_answer != correct_answer:
+                all_diff.append(
+                    {
+                        'noun': noun,
+                        'number': num,
+                        'case': case,
+                        'submitted': submitted_answer,
+                        'correct': correct_answer,
+                    }
+                )
 
     return all_diff
 
@@ -231,14 +250,10 @@ def compare_patterns(
 def check_all_answers(
     user_answers: list[UserPattern], correct_answers: list[Pattern]
 ) -> list[PatternDiff]:
-    all_diff = {}
+    all_diff = []
     for user_ans, correct_ans in zip(user_answers, correct_answers):
         diffs = compare_patterns(user_ans, correct_ans)
-        num_keys = [(num, key) for num, key in diffs]
-        incorrect = [user_ans[num][key] for num, key in diffs]
-        correct = [correct_ans[num][key] for num, key in diffs]
-        noun = correct_ans['singular']['nominative']
-        all_diff[noun] = list(zip(num_keys, incorrect, correct))
+        all_diff.extend(diffs)
 
     return all_diff
 

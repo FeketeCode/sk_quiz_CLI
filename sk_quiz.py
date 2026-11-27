@@ -221,20 +221,20 @@ def compare_patterns(
         correct_pattern: The expected declension pattern.
 
     Returns:
-        A list of differences. Each difference contains the noun, 
-        number, case, submitted form (it's 'None' if not given by 
-        user), and correct form. 
+        A list of differences. Each difference contains the noun,
+        number, case, submitted form (it's 'None' if not given by
+        user), and correct form.
     """
 
     noun = correct_pattern['noun']
-    all_diff: list[PatternDiff] = []
+    pattern_diffs: list[PatternDiff] = []
     for num in NUMBER_KEYS:
         user_p, correct_p = user_pattern[num], correct_pattern[num]
         for case in correct_p.keys():
             submitted_answer = user_p.get(case)
             correct_answer = correct_p[case]
             if submitted_answer != correct_answer:
-                all_diff.append(
+                pattern_diffs.append(
                     {
                         'noun': noun,
                         'number': num,
@@ -244,18 +244,29 @@ def compare_patterns(
                     }
                 )
 
-    return all_diff
+    return pattern_diffs
 
 
-def check_all_answers(
-    user_answers: list[UserPattern], correct_answers: list[Pattern]
+def compare_all_patterns(
+    user_answers: list[UserPattern], correct_patterns: list[Pattern]
 ) -> list[PatternDiff]:
-    all_diff = []
-    for user_ans, correct_ans in zip(user_answers, correct_answers):
-        diffs = compare_patterns(user_ans, correct_ans)
-        all_diff.extend(diffs)
+    """Compare user answers and expected patterns.
 
-    return all_diff
+    Args:
+        user_answers: A list storing the user's answers. Must be in the
+            same order as correct_patterns. May be incomplete.
+        correct_patterns: A list storing the expected patterns.
+
+    Returns:
+        A list of pattern differences.
+    """
+
+    pattern_diffs = []
+    for user_ans, correct_pat in zip(user_answers, correct_patterns):
+        diffs = compare_patterns(user_ans, correct_pat)
+        pattern_diffs.extend(diffs)
+
+    return pattern_diffs
 
 
 def print_instructions() -> None:
@@ -270,13 +281,13 @@ def main():
     patterns = load_patterns()
 
     print_instructions()
-    all_answers = []
+    user_answer_patterns = []
     curr_pos = 0
     while curr_pos < len(patterns):
         question = create_question_triples(patterns[curr_pos])
 
-        action, answers = ask_questions(question)
-        all_answers.append(answers)
+        action, user_answer_pattern = ask_questions(question)
+        user_answer_patterns.append(user_answer_pattern)
 
         if action is Action.FORWARD:
             curr_pos += 1
@@ -285,8 +296,7 @@ def main():
         else:
             break
 
-    diffs = check_all_answers(all_answers, patterns)
-    print(diffs)
+    pattern_diffs = compare_all_patterns(user_answer_patterns, patterns)
 
 
 if __name__ == '__main__':

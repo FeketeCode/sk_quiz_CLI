@@ -214,7 +214,7 @@ def ask_questions(
 def compare_patterns(
     user_pattern: UserPattern, correct_pattern: Pattern
 ) -> list[PatternDiff]:
-    """Compare the user's declension pattern with the expected pattern.
+    """Compares the user's declension pattern with the expected pattern.
 
     Args:
         user_pattern: The declension patterns written by the user.
@@ -250,7 +250,7 @@ def compare_patterns(
 def compare_all_patterns(
     user_answers: list[UserPattern], correct_patterns: list[Pattern]
 ) -> list[PatternDiff]:
-    """Compare user answers and expected patterns.
+    """Compares user answers and expected patterns.
 
     Args:
         user_answers: A list storing the user's answers. Must be in the
@@ -272,7 +272,16 @@ def compare_all_patterns(
 def format_incorrect_answers_table(
     incorrect_answers: list[PatternDiff],
 ) -> str:
-    """Formats incorrect answers as a table grouped by noun."""
+    """Formats incorrect answers as a table grouped by noun.
+
+    Args:
+        incorrect_answers: A list storing the incorrect answers of the
+            user.
+
+    Returns:
+        Formatted string tables showing the incorrect answers in the
+            first column, and the expected answers in the second column.
+    """
 
     tables = []
     PADDING = 25

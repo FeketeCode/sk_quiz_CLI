@@ -269,6 +269,41 @@ def compare_all_patterns(
     return pattern_diffs
 
 
+def format_incorrect_answers_table(
+    incorrect_answers: list[PatternDiff],
+) -> str:
+    """Formats incorrect answers as a table grouped by noun."""
+
+    tables = []
+    PADDING = 25
+    previous_noun = None
+    for incorrect_answer in incorrect_answers:
+        noun, number, case, submitted, correct = incorrect_answer.values()
+        submitted = "" if submitted is None else submitted
+        table = []
+
+        if previous_noun != noun:
+            previous_noun = noun
+            table.append(f"\nIncorrect cases for noun {noun.capitalize()}:\n")
+            # Table header
+            table.append(
+                f"{'|':27} "
+                f"| {'RECEIVED':^{PADDING}} "
+                f"| {'EXPECTED':^{PADDING}} |\n"
+            )
+        # Table row
+        num_case = f"{number} {case}"
+        table.append(
+            f"| {num_case:{PADDING}} "
+            f"| {str(submitted):{PADDING}} "
+            f"| {correct:{PADDING}} |\n"
+        )
+
+        tables.append("".join(table))
+
+    return "".join(tables)
+
+
 def print_instructions() -> None:
     """Prints quiz navigation instructions."""
 
@@ -297,6 +332,8 @@ def main():
             break
 
     pattern_diffs = compare_all_patterns(user_answer_patterns, patterns)
+    inc_ans_table = format_incorrect_answers_table(pattern_diffs)
+    print(inc_ans_table)
 
 
 if __name__ == '__main__':

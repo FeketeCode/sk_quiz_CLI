@@ -1,4 +1,5 @@
 import json
+from argparse import ArgumentParser
 from typing import Any, TypedDict, cast
 from typing_extensions import ReadOnly
 from enum import Enum, auto
@@ -313,6 +314,29 @@ def format_incorrect_answers_table(
     return "".join(tables)
 
 
+def display_incorrect_answers(
+    incorrect_answers_table: str, save_path: str = None
+) -> None:
+    """Prints the incorrect-answers table and optionally save it to a
+    file.
+
+    Prints the incorrect-answers table and optionally save it if
+    'save_location' was provided. If the file already exists, it's
+    overwritten.
+
+    Args:
+        incorrect_answers_table: The string of the table to print and
+            save.
+        save_path: Path to the output file.
+    """
+
+    print(incorrect_answers_table)
+
+    if save_path:
+        with open(save_path, 'w') as f:
+            f.write(incorrect_answers_table)
+
+
 def print_instructions() -> None:
     """Prints quiz navigation instructions."""
 
@@ -322,6 +346,21 @@ def print_instructions() -> None:
 
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument(
+        "-s",
+        "--save",
+        type=str,
+        nargs='?',
+        const='results.txt',
+        default=None,
+        help=(
+            "save the feedback at the end of the session to the "
+            "specified file (defaults to 'results.txt')"
+        ),
+    )
+    args = parser.parse_args()
+
     patterns = load_patterns()
 
     print_instructions()
@@ -342,7 +381,7 @@ def main():
 
     pattern_diffs = compare_all_patterns(user_answer_patterns, patterns)
     inc_ans_table = format_incorrect_answers_table(pattern_diffs)
-    print(inc_ans_table)
+    display_incorrect_answers(inc_ans_table, args.save)
 
 
 if __name__ == '__main__':

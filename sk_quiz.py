@@ -3,6 +3,7 @@ from argparse import ArgumentParser
 from typing import Any, TypedDict, cast
 from typing_extensions import ReadOnly
 from enum import Enum, auto
+from random import shuffle
 
 
 class CaseForms(TypedDict):
@@ -115,32 +116,35 @@ def validate_pattern(pattern: Any) -> Pattern:
 
 
 def load_patterns(
-    file_name: str = 'slovak_declension_patterns.jsonl',
+    file_name: str = 'slovak_declension_patterns.jsonl', ordered: bool = False
 ) -> list[Pattern]:
-    """Loads and validates all declension pattern found in the given
+    """Loads and validates all declension patterns found in the given
     JSON file.
 
-    Each line in the file must contain a JSON object representing one
-    declension pattern. This function reads each line as a compound
-    dictionary, validates, saves the noun in nominative form as a key
-    in each dictionary and places the dictionaries in a list.
+    Each line must contain a JSON object representing one declension
+    pattern. The function validates each object, adds its singular
+    nominative form under the noun key, and returns the patterns in
+    randomized order by default.
 
     Args:
         file_name: Name of the JSON file containing the declension
             patterns.
+        ordered: Preserve the file order of patterns instead of
+            shuffling.
 
     Returns:
-        A list of validated declension patterns. Each pattern maps
-        grammatical numbers, such as "singular" and "plural", to
-        dictionaries of case names and their corresponding forms.
+        A list of validated declension patterns.
     """
 
     patterns: list[Pattern] = []
     with open(file_name, mode='r') as f:
-        for pattern_str in f.readlines():
-            pattern = validate_pattern(json.loads(pattern_str))
+        for line in f:
+            pattern = validate_pattern(json.loads(line))
             pattern['noun'] = pattern['singular']['nominative']
             patterns.append(pattern)
+
+    if not ordered:
+        shuffle(patterns)
 
     return patterns
 
@@ -359,9 +363,18 @@ def main():
             "specified file (defaults to 'results.txt')"
         ),
     )
+    parser.add_argument(
+        "-o",
+        "--ordered",
+        action='store_true',
+        help=(
+            "make the questions appear in the order they're listed in "
+            "the input file"
+        ),
+    )
     args = parser.parse_args()
 
-    patterns = load_patterns()
+    patterns = load_patterns(ordered=args.ordered)
 
     print_instructions()
     user_answer_patterns = []

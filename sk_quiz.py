@@ -146,7 +146,7 @@ def load_patterns(
 
 
 def create_question_triples(pattern: Pattern) -> list[tuple[str, str, str]]:
-    """Creates question triples from a pattern.
+    """Creates '(noun, number, case)' question triples from a pattern.
 
     Args:
         pattern: A compound dictionary containing the pattern used to
